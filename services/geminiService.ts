@@ -171,7 +171,9 @@ export const extractTextFromImage = async (base64Data: string, mimeType: string,
     }
 
     const data = await response.json();
-    return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) throw new Error("No text found.");
+    return text;
   } catch (error: any) {
     console.error("OCR Error:", error);
     if (error.message === "INVALID_API_KEY") throw error;
