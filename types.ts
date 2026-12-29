@@ -6,7 +6,6 @@ export interface CitationReview {
   emoji: string; // A reaction emoji
   primaryAuthor?: string; // Extracted last name for checking against body text
   foundInText?: boolean; // Client-side computed flag
-  section?: 'bibliography' | 'footnote'; // identifying where this came from
 }
 
 export interface AnalysisResult {

@@ -3,12 +3,9 @@ import Confetti from 'react-confetti';
 import mammoth from 'mammoth';
 import Lottie from 'lottie-react';
 import { analyzeBibliography, extractTextFromImage } from './services/geminiService';
+import { isAuthorCited, splitReport } from './services/sections';
 import { AnalysisResult, AppStatus } from './types';
 import CitationCard from './components/CitationCard';
-
-// Regex to find sections - Updated to handle Markdown bold/italics (e.g. **Works Cited**)
-const BIBLIOGRAPHY_REGEX = /(?:^|\n)\s*(?:#{1,6}\s*)?(?:[\*_~]*)(?:Bibliography|References|Works Cited|Sources)(?:[\*_~]*)(?:\s*:)?\s*(?:\n|$)/i;
-const FOOTNOTES_REGEX = /(?:^|\n)\s*(?:#{1,6}\s*)?(?:[\*_~]*)(?:Notes|Footnotes|Endnotes)(?:[\*_~]*)(?:\s*:)?\s*(?:\n|$)/i;
 
 const FUN_LOADING_MESSAGES = [
   "Scanning for missing commas... 🧐",
@@ -107,47 +104,17 @@ const App: React.FC = () => {
     setResult(null);
     setShowConfetti(false);
 
-    let bibText = '';
-    let notesText = '';
-    let bodyText = '';
+    const sections = splitReport(inputText);
 
-    const bibMatch = inputText.match(BIBLIOGRAPHY_REGEX);
-    const notesMatch = inputText.match(FOOTNOTES_REGEX);
-
-    if (!bibMatch && !notesMatch) {
+    if (!sections) {
        setStatus(AppStatus.ERROR);
        setErrorMsg("I couldn't find a 'Bibliography' or 'Notes' section! Make sure you title them clearly so I know where to look! 🕵️");
        return;
     }
 
-    const bibIndex = bibMatch?.index;
-    const notesIndex = notesMatch?.index;
+    const { body, notes, bibliography } = sections;
 
-    // Define start positions (after the header)
-    const bibContentStart = bibIndex !== undefined ? bibIndex + bibMatch![0].length : -1;
-    const notesContentStart = notesIndex !== undefined ? notesIndex + notesMatch![0].length : -1;
-
-    // Extract Bibliography
-    if (bibContentStart !== -1) {
-      // If notes come after bib, cut bib there. Otherwise go to end.
-      const end = (notesIndex !== undefined && notesIndex > bibContentStart) ? notesIndex : inputText.length;
-      bibText = inputText.slice(bibContentStart, end).trim();
-    }
-
-    // Extract Notes
-    if (notesContentStart !== -1) {
-      // If bib comes after notes, cut notes there. Otherwise go to end.
-      const end = (bibIndex !== undefined && bibIndex > notesContentStart) ? bibIndex : inputText.length;
-      notesText = inputText.slice(notesContentStart, end).trim();
-    }
-
-    // Body text is everything before the first detected section
-    let splitIndex = inputText.length;
-    if (bibIndex !== undefined) splitIndex = Math.min(splitIndex, bibIndex);
-    if (notesIndex !== undefined) splitIndex = Math.min(splitIndex, notesIndex);
-    bodyText = inputText.slice(0, splitIndex).toLowerCase();
-
-    if ((bibText.length + notesText.length) > 50000) {
+    if ((bibliography.length + notes.length) > 50000) {
        setStatus(AppStatus.ERROR);
        setErrorMsg("Whoa, that's a huge paper! The citations section is too long (>50k characters). Can you trim it down?");
        return;
@@ -156,16 +123,13 @@ const App: React.FC = () => {
     try {
       setStatus(AppStatus.FETCHING_AI);
       
-      const analysis = await analyzeBibliography(bibText || "", notesText || null, apiKey);
+      const analysis = await analyzeBibliography(bibliography, notes || null, apiKey);
       
-      const reviewsWithCrossCheck = analysis.bibliographyReviews.map(review => {
-        let found = false;
-        if (review.primaryAuthor) {
-          const authorName = review.primaryAuthor.toLowerCase();
-          found = bodyText.includes(authorName);
-        }
-        return { ...review, foundInText: found };
-      });
+      const citedText = `${body}\n${notes}`;
+      const reviewsWithCrossCheck = analysis.bibliographyReviews.map(review => ({
+        ...review,
+        foundInText: isAuthorCited(review.primaryAuthor, citedText),
+      }));
 
       const finalResult: AnalysisResult = {
         ...analysis,
@@ -534,7 +498,7 @@ Siddiqi, Asif A. Challenge to Apollo: The Soviet Union and the Space Race, 1945-
         </div>
 
         {/* Error State */}
-        {status === AppStatus.ERROR && (
+        {errorMsg && (
           <div className="bg-rose-50 border-l-8 border-rose-500 text-rose-800 p-6 rounded-r-xl mb-8 shadow-sm flex items-start gap-4" role="alert">
             <span className="text-3xl">🤕</span>
             <div>

@@ -27,8 +27,8 @@ per citation, and one-click copyable corrections.
 - **AI review with strict JSON output** — Gemini returns a typed review
   (status, correction, feedback, emoji) shaped by a response schema.
 - **Cross-reference check** — each bibliography entry's primary author is
-  searched for in the body text client-side; unreferenced entries get a
-  "TEXT REF MISSING?" badge.
+  searched for in the body and the notes client-side; unreferenced entries get
+  a "TEXT REF MISSING?" badge.
 - **Fun UX** — rotating joke loading messages, Lottie rocket animation,
   full-screen loading overlay, confetti at 90+, "Try the History of Space"
   example paper, Cmd/Ctrl+Enter shortcut.
